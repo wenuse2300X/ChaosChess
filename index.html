@@ -129,7 +129,7 @@ $("side").onchange=()=>{render();maybeEngine()};
 $("elo").oninput=()=>{$("eloLabel").textContent=$("elo").value+" Elo"};
 function createEngine(){
  try{
-    const base="https://cdn.jsdelivr.net/npm/stockfish@17.1.0/src/";
+    const base="https://unpkg.com/stockfish@17.1.0/src/";
   const js=base+"stockfish-17.1-lite-single-03e3232.js";
   const workerCode=`self.Module={locateFile:(p)=>'${base}'+p};importScripts('${js}');`;
   engine=new Worker(URL.createObjectURL(new Blob([workerCode],{type:"text/javascript"})));
