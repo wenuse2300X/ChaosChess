@@ -1,0 +1,11 @@
+{
+  "name": "Chaos Chess",
+  "short_name": "Chaos Chess",
+  "description": "Mobile chess sandbox with custom moves, summoning and Stockfish.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#111827",
+  "orientation": "portrait",
+  "icons": []
+}
