@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="description" content="A mobile chess sandbox with custom moves, piece summoning and Stockfish.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Chaos Chess</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d30;--muted:#9aa8bf;--accent:#8bd5ff;--light:#e8d7b7;--dark:#78916e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1b2942,var(--bg) 55%);color:#f4f7fb;font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{width:min(100%,760px);margin:auto;padding:16px 14px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}h1{font-size:23px;margin:0;letter-spacing:-.7px}.tag{font-size:11px;color:var(--accent);border:1px solid #42627c;border-radius:99px;padding:5px 9px}
+.sub{color:var(--muted);font-size:13px;margin:4px 0 14px}
+.layout{display:grid;grid-template-columns:1fr;gap:14px}
+.board-wrap{width:100%;max-width:620px;margin:auto;background:#202b40;padding:7px;border-radius:15px;box-shadow:0 16px 45px #0008}
+.board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:9px;overflow:hidden;touch-action:manipulation}
+.sq{border:0;border-radius:0;position:relative;display:grid;place-items:center;padding:0;min-width:0;font-size:clamp(28px,9vw,62px);line-height:1;cursor:pointer;color:#171923}
+.sq.light{background:var(--light)}.sq.dark{background:var(--dark)}
+.sq.selected{box-shadow:inset 0 0 0 4px #f4d35e}.sq.target:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#172d4a66}
+.sq .coord{position:absolute;font-size:9px;left:4px;top:3px;opacity:.65;font-weight:700}.piece.white{color:#fff;text-shadow:0 1px 2px #333,1px 0 #333,-1px 0 #333}.piece.black{color:#20232b;text-shadow:0 1px 1px #fff8}
+.panel{background:linear-gradient(145deg,#19243a,#121a2b);border:1px solid #2a3952;border-radius:15px;padding:14px}
+.status{font-weight:650;margin-bottom:10px;min-height:22px}.muted{color:var(--muted);font-size:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+button,select,input{font:inherit}button,.btn{border:1px solid #3b4d69;background:#25334c;color:#f5f7fb;border-radius:10px;padding:10px 12px;cursor:pointer}
+button.primary{background:#23628a;border-color:#3687b7}button.danger{background:#492b37;border-color:#784354}button:active{transform:translateY(1px)}button:disabled{opacity:.4;cursor:not-allowed}
+select,input[type=number]{background:#0e1728;color:#f5f7fb;border:1px solid #3b4d69;border-radius:9px;padding:9px;min-width:0;width:100%}
+label{display:block;color:#c4cee0;font-size:12px;margin:10px 0 5px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pieces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+.pieces button{font-size:25px;padding:7px 2px}
+.switchline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+input[type=checkbox]{width:19px;height:19px;accent-color:#58b7e9}
+.moves{max-height:120px;overflow:auto;background:#0d1626;border-radius:9px;padding:8px;color:#c4cee0;font:12px ui-monospace,monospace;white-space:pre-wrap}
+.footer{margin-top:12px;color:#8291aa;font-size:11px;line-height:1.45}
+@media(min-width:700px){.layout{grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);align-items:start}.board-wrap{position:sticky;top:12px}.sq{font-size:clamp(34px,6.3vw,64px)}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>♟ Chaos Chess</h1><span class="tag">MOBILE SANDBOX</span></header>
+<p class="sub">Normal chess when you want it. Absolute board chaos when you don't.</p>
+<div class="layout">
+  <section class="board-wrap" aria-label="Chess board"><div id="board" class="board"></div></section>
+  <section>
+    <div class="panel">
+      <div id="status" class="status">Loading chess…</div>
+      <div class="row">
+        <button id="undo">↶ Undo</button><button id="reset">⟲ Reset</button>
+      </div>
+      <label for="mode">Move mode</label>
+      <select id="mode"><option value="chaos">Chaos — move anywhere / capture anything</option><option value="legal">Classic — legal chess moves</option></select>
+      <div class="switchline"><span>Human plays as</span><select id="side" style="max-width:130px"><option value="w">White</option><option value="b">Black</option></select></div>
+      <div class="switchline"><span>Stockfish opponent</span><input id="engineOn" type="checkbox" checked></div>
+      <label for="elo">Engine strength: <strong id="eloLabel">1800 Elo</strong></label>
+      <input id="elo" type="range" min="100" max="3000" step="50" value="1800" style="width:100%;accent-color:#58b7e9">
+      <div class="row muted"><span>100 · Casual</span><span style="text-align:right">3000 · Strong</span></div>
+      <label for="think">Thinking time</label>
+      <select id="think"><option value="150">Very fast</option><option value="400" selected>Fast</option><option value="900">Normal</option><option value="1800">Deep</option></select>
+      <div class="switchline"><span>Summon pieces</span><span class="muted">Choose color + piece</span></div>
+      <div class="row"><select id="summonColor"><option value="w">White</option><option value="b">Black</option></select><button id="summonMode" class="primary">Summon selected</button></div>
+      <div class="pieces" id="piecePicker">
+        <button data-piece="q" title="Queen">♕</button><button data-piece="r" title="Rook">♖</button><button data-piece="b" title="Bishop">♗</button><button data-piece="n" title="Knight">♘</button><button data-piece="p" title="Pawn">♙</button><button data-piece="k" title="King">♔</button>
+      </div>
+      <p class="muted" id="summonHint">Select a piece above, then tap an empty or occupied square to place it. Summoning replaces that square's piece.</p>
+      <div class="row"><button id="clearSelect">Cancel selection</button><button id="flip">⇅ Flip board</button></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <strong>Move history</strong><div id="history" class="moves" style="margin-top:8px">No moves yet.</div>
+      <div class="footer">Stockfish runs in your browser when the engine files can load. Elo settings below Stockfish's supported limit use reduced search strength as an approximation. Custom positions that break standard chess requirements may not be playable by the engine. This app is a sandbox, not an online fair-play chess client.</div>
+    </div>
+  </section>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+const glyph={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+let board=Array(64).fill(null),turn="w",selected=-1,placing=null,flip=false,history=[],busy=false,engine=null,engineReady=false,engineThinking=false;
+let whiteKing=60,blackKing=4;
+const start="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+function fromFen(fen){let rows=fen.split("/");board=[];for(let row of rows){for(let c of row){if(/[1-8]/.test(c))for(let i=0;i<+c;i++)board.push(null);else board.push(c)}}}
+function toFen(){let rows=[];for(let r=0;r<8;r++){let row="",empty=0;for(let c=0;c<8;c++){let p=board[r*8+c];if(!p)empty++;else{if(empty){row+=empty;empty=0}row+=p}}if(empty)row+=empty;rows.push(row)}return rows.join("/")+" "+turn+" - - 0 1"}
+function snapshot(){return {board:board.slice(),turn,history:history.slice()}}
+let undoStack=[];
+function pushUndo(){undoStack.push(snapshot());if(undoStack.length>100)undoStack.shift()}
+function squareName(i){return "abcdefgh"[i%8]+(8-Math.floor(i/8))}
+function render(){
+ const root=$("board");root.innerHTML="";
+ for(let n=0;n<64;n++){let i=flip?63-n:n,r=Math.floor(i/8),c=i%8,el=document.createElement("button");el.className="sq "+((r+c)%2?"dark":"light");el.dataset.i=i;
+ if(i===selected)el.classList.add("selected");
+ if(placing!==null)el.classList.add("target");
+ let p=board[i];if(p){let span=document.createElement("span");span.className="piece "+(p===p.toUpperCase()?"white":"black");span.textContent=glyph[p];el.append(span)}
+ if(c===0){let co=document.createElement("span");co.className="coord";co.textContent=8-r;el.append(co)}
+ el.addEventListener("click",()=>tap(i));root.append(el)}
+ $("status").textContent=busy?"Stockfish is thinking…":(turn===humanSide()?"Your move":"Engine's move")+" · "+(turn==="w"?"White":"Black")+" to play";
+ $("history").textContent=history.length?history.join("  "):"No moves yet.";
+ $("undo").disabled=!undoStack.length||busy;
+}
+function humanSide(){return $("side").value}
+function record(s){history.push(s)}
+function tap(i){
+ if(busy)return;
+ if(placing){pushUndo();board[i]=placing;placing=null;selected=-1;turn=turn==="w"?"b":"w";record("SUMMON "+squareName(i));render();maybeEngine();return}
+ if(selected<0){if(board[i]&&((board[i]===board[i].toUpperCase()?"w":"b")===humanSide())){selected=i;render()}return}
+ if(i===selected){selected=-1;render();return}
+ const p=board[selected];
+ if($("mode").value==="chaos"){
+   pushUndo();let captured=board[i];board[i]=p;board[selected]=null;turn=turn==="w"?"b":"w";
+   record(squareName(selected)+"→"+squareName(i)+(captured?" ×"+captured:""));selected=-1;render();maybeEngine();
+ }else{
+   try{
+    let chess=new Chess(toFen());let move=chess.move({from:squareName(selected),to:squareName(i),promotion:"q"});
+    if(!move){selected=-1;render();return}
+    pushUndo();fromFen(chess.fen().split(" ").slice(0,1)[0]);turn=chess.turn();record(move.san);selected=-1;render();maybeEngine();
+   }catch(e){selected=-1;render()}
+ }
+}
+let selectedPiece="q";
+$("piecePicker").addEventListener("click",e=>{let b=e.target.closest("button[data-piece]");if(!b)return;selectedPiece=b.dataset.piece;[...$("piecePicker").children].forEach(x=>x.classList.toggle("primary",x===b));$("summonHint").textContent="Selected "+selectedPiece.toUpperCase()+". Tap “Summon selected”, then choose a board square."});
+$("summonMode").onclick=()=>{placing=($("summonColor").value==="w"?selectedPiece.toUpperCase():selectedPiece);selected=-1;$("summonHint").textContent="Now tap any square to place the piece.";render()};
+$("clearSelect").onclick=()=>{placing=null;selected=-1;render()};
+$("flip").onclick=()=>{flip=!flip;render()};
+$("reset").onclick=()=>{fromFen(start);turn="w";selected=-1;placing=null;history=[];undoStack=[];render();};
+$("undo").onclick=()=>{let s=undoStack.pop();if(!s)return;board=s.board;turn=s.turn;history=s.history;selected=-1;placing=null;render()};
+$("side").onchange=()=>{render();maybeEngine()};
+$("elo").oninput=()=>{$("eloLabel").textContent=$("elo").value+" Elo"};
+function createEngine(){
+ try{
+  const js="https://cdn.jsdelivr.net/npm/stockfish@17.1.0/bin/stockfish-17.1-lite-single.js";
+  const workerCode=`self.Module={locateFile:(p)=>'https://cdn.jsdelivr.net/npm/stockfish@17.1.0/bin/'+p};importScripts('${js}');`;
+  engine=new Worker(URL.createObjectURL(new Blob([workerCode],{type:"text/javascript"})));
+  engine.onmessage=e=>{let line=String(e.data||"");if(line==="uciok"){engineReady=true;engine.postMessage("isready")}if(line==="readyok"){if(engineThinking)startSearch()}if(line.startsWith("bestmove")){engineThinking=false;busy=false;let u=line.split(/\s+/)[1];if(u&&u!=="(none)")applyEngineMove(u);else render()}};
+  engine.onerror=()=>{engineReady=false;busy=false;$("status").textContent="Stockfish couldn't load. Check your connection and reopen the app."};
+  engine.postMessage("uci");
+ }catch(e){$("status").textContent="Stockfish could not start in this browser."}
+}
+function maybeEngine(){
+ if(!$("engineOn").checked||turn===humanSide()||busy)return;
+ if(!engine){createEngine();if(!engine)return}
+ if(!engineReady){busy=true;render();setTimeout(()=>{if(!engineReady){busy=false;$("status").textContent="Loading Stockfish… (internet connection required)"}},8000);return}
+ busy=true;engineThinking=true;engine.postMessage("isready");render();
+}
+function startSearch(){
+ try{
+  let fen=toFen(),chess=new Chess();if(!chess.load(fen)){engineThinking=false;busy=false;$("status").textContent="Stockfish can't use this custom position. Undo or reset the board.";render();return}
+  let elo=Number($("elo").value),min=1320,max=3190,skill=Math.max(0,Math.min(20,Math.round((elo-100)/145)));
+  engine.postMessage("setoption name UCI_LimitStrength value true");
+  engine.postMessage("setoption name UCI_Elo value "+Math.max(min,Math.min(max,elo)));
+  engine.postMessage("setoption name Skill Level value "+skill);
+  engine.postMessage("position fen "+fen);
+  engine.postMessage("go movetime "+$("think").value);
+ }catch(e){engineThinking=false;busy=false;render()}
+}
+function applyEngineMove(uci){
+ try{
+  let chess=new Chess();if(!chess.load(toFen()))throw Error("invalid FEN");
+  let m=chess.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||"q"});
+  if(!m)throw Error("illegal engine move");
+  pushUndo();fromFen(chess.fen().split(" ")[0]);turn=chess.turn();record("SF: "+m.san);render();
+ }catch(e){$("status").textContent="Stockfish cannot move in this custom position. Try Classic mode or reset.";render()}
+}
+$("engineOn").onchange=()=>{if(!$("engineOn").checked){busy=false;engineThinking=false;render()}else maybeEngine()};
+fromFen(start);render();createEngine();
+if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js").catch(()=>{})}
+})();
+</script>
+</body></html>
