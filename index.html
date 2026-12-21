@@ -134,7 +134,11 @@ function createEngine(){
   const workerCode=`self.Module={locateFile:(p)=>'${base}'+p};importScripts('${js}');`;
   engine=new Worker(URL.createObjectURL(new Blob([workerCode],{type:"text/javascript"})));
   engine.onmessage=e=>{let line=String(e.data||"");if(line==="uciok"){engineReady=true;engine.postMessage("isready")}if(line==="readyok"){if(engineThinking)startSearch()}if(line.startsWith("bestmove")){engineThinking=false;busy=false;let u=line.split(/\s+/)[1];if(u&&u!=="(none)")applyEngineMove(u);else render()}};
-  engine.onerror=()=>{engineReady=false;busy=false;$("status").textContent="Stockfish couldn't load. Check your connection and reopen the app."};
+  engine.onerror=e=>{
+ engineReady=false;
+ busy=false;
+ $("status").textContent="Engine error: "+(e.message||"Unknown error")+" | "+(e.filename||"");
+};
   engine.postMessage("uci");
  }catch(e){$("status").textContent="Stockfish could not start in this browser."}
 }
