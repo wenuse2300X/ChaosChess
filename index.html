@@ -131,7 +131,7 @@ function createEngine(){
  try{
     const base="https://unpkg.com/stockfish@17.1.0/src/";
   const js=base+"stockfish-17.1-lite-single-03e3232.js";
-  const workerCode=`self.Module={locateFile:(p)=>'${base}'+p};importScripts('${js}');`;
+  const workerCode=`self.Module={locateFile:(p)=>'${base}stockfish-17.1-lite-single-03e3232.wasm'};importScripts('${js}');`;
   engine=new Worker(URL.createObjectURL(new Blob([workerCode],{type:"text/javascript"})));
   engine.onmessage=e=>{let line=String(e.data||"");if(line==="uciok"){engineReady=true;engine.postMessage("isready")}if(line==="readyok"){if(engineThinking)startSearch()}if(line.startsWith("bestmove")){engineThinking=false;busy=false;let u=line.split(/\s+/)[1];if(u&&u!=="(none)")applyEngineMove(u);else render()}};
   engine.onerror=e=>{
